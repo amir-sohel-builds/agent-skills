@@ -1,0 +1,7 @@
+# expect: COMMENT | exit 0 | rules: 
+diff --git a/tests/fixtures/db.py b/tests/fixtures/db.py
+new file mode 100644
+--- /dev/null
++++ b/tests/fixtures/db.py
+@@ -0,0 +1,1 @@
++password = "fixture-only-value"  # pr-review: allow secret-password because test fixture, never deployed

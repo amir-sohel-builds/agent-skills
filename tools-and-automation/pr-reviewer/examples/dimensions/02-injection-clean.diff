@@ -1,0 +1,12 @@
+# expect: APPROVE | exit 0 | rules: 
+diff --git a/app/report.py b/app/report.py
+new file mode 100644
+--- /dev/null
++++ b/app/report.py
+@@ -0,0 +1,6 @@
++def run(cur, user_id, name, body, model):
++    cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
++    data = yaml.safe_load(body)
++    subprocess.run(["convert", name, "out.png"])
++    os.system("clear")
++    model.eval()

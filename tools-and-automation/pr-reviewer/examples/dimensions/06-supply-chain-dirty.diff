@@ -1,0 +1,18 @@
+# expect: REQUEST CHANGES | exit 1 | rules: ci-reviewer-changed,ci-unpinned-action,deps-changed,deps-extra-index,deps-unpinned
+diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/build.yml
+@@ -0,0 +1,5 @@
++jobs:
++  build:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: some-org/setup-tool@v2
+diff --git a/requirements.txt b/requirements.txt
+new file mode 100644
+--- /dev/null
++++ b/requirements.txt
+@@ -0,0 +1,2 @@
++--extra-index-url https://pypi.internal.example/simple
++requests>=2.0

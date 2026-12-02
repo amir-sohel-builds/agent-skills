@@ -1,63 +1,180 @@
-# PR Reviewer: scans every pull request, and scans the repo itself on a fixed schedule.
-# Security design: the PR job runs on pull_request_target so it can post
-# comments on PRs from forks. It NEVER runs code from the PR. The scanner script
-# comes from the base branch, and only the diff text (never executed) is read
-# from the PR. A REQUEST CHANGES verdict fails the check, so the PR cannot
-# merge while branch protection requires it.
-# The nightly job runs on a fixed cron, 02:00 UTC every day, and scans the
-# whole repo. If it finds anything Critical or High, it opens an issue.
-# You can also run it right now from the Actions tab, Run workflow.
+# PR Reviewer, part 2 of 2: the review. The same file runs the nightly scan.
+#
+# Why two workflows: since December 2, 2026, GitHub blocks pull_request_target in
+# public repositories by default. This design does not use it.
+#   1. pr-review-trigger.yml runs on pull_request with no permissions and no PR code.
+#   2. When it completes, this workflow starts through workflow_run. workflow_run always
+#      runs the workflow file from the default branch, so a PR cannot change what runs here.
+#      It checks out the default branch only, and the scanner comes from there.
+#   3. It finds the PR by the head commit, fetches the diff as text through the API, and
+#      scans it. It never checks out, installs, builds, or runs PR code.
+#   4. It posts the review as one PR comment, updated on each push, and sets the
+#      "PR Reviewer" commit status. REQUEST CHANGES, or a review that did not finish,
+#      sets it to failure. Require that status in branch protection.
+# Nothing from the PR is pasted into a script. Values pass through env and are validated.
+#
+# Nightly: every day at 02:00 UTC it scans the whole repo. On any Critical or High finding
+# it updates the open "Nightly security scan findings" issue, or opens one if none is open.
+# When the scan is clean, it closes that issue. Run it any time from the Actions tab, Run workflow.
 name: PR Reviewer
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:  # pr-review: allow ci-privileged-trigger because it runs default-branch code only and reads the PR as data
+    workflows: ["PR Reviewer trigger"]
+    types: [completed]
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: write
-  issues: write
 
 concurrency:
-  group: pr-review-${{ github.event.pull_request.number || 'nightly' }}
+  group: pr-review-${{ github.event.workflow_run.head_sha || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   review:
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
     steps:
-      - name: Check out base branch (scanner comes from here, never from the PR)
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check out the default branch (the scanner comes from here, never from the PR)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
-      - name: Get the PR diff (read only, never executed)
+          persist-credentials: false
+
+      - name: Find the open PR for this commit
+        id: pr
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh pr diff "$PR_NUMBER" --patch > pr.diff
-      - name: Run the PR reviewer
-        run: python3 .github/scripts/review.py --diff pr.diff --output review.md
-      - name: Post the review
-        if: always()
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Unexpected head commit id"; exit 1; }
+          PRS=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number")
+          PR=$(printf '%s\n' "$PRS" | sed -n 1p)
+          if [[ -z "$PR" ]]; then echo "No open PR has this commit. Nothing to review."; exit 0; fi
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "Unexpected PR number"; exit 1; }
+          echo "number=$PR" >> "$GITHUB_OUTPUT"
+
+      - name: Mark the review as running
+        if: steps.pr.outputs.number != ''
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: test -f review.md && gh pr comment "$PR_NUMBER" --body-file review.md || echo "no review to post"
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$REPO/statuses/$HEAD_SHA" -f state=pending -f context="PR Reviewer" \
+            -f description="Review running" -f target_url="$RUN_URL" > /dev/null
+
+      - name: Get the PR diff (text only, never executed)
+        id: diff
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          gh pr diff -R "$REPO" "$PR_NUMBER" > pr.diff
+          NOW=$(gh pr view -R "$REPO" "$PR_NUMBER" --json headRefOid --jq .headRefOid)
+          if [[ "$NOW" != "$HEAD_SHA" ]]; then
+            echo "A newer commit was pushed. Its own run reviews it."
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run the PR reviewer (default-branch scanner, PR diff as text)
+        id: scan
+        if: steps.pr.outputs.number != '' && steps.diff.outcome == 'success' && steps.diff.outputs.stale != 'true'
+        run: |
+          set +e
+          python3 .github/scripts/review.py --diff pr.diff --output review.md > /dev/null
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "verdict=$(sed -n 's/^## Verdict: //p' review.md | head -n 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Post the review (one comment, updated on each push)
+        if: steps.scan.outputs.code == '0' || steps.scan.outputs.code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          gh pr comment -R "$REPO" "$PR_NUMBER" --edit-last --create-if-none --body-file review.md \
+            || gh pr comment -R "$REPO" "$PR_NUMBER" --body-file review.md
+
+      - name: Set the PR Reviewer status (fails closed)
+        if: always() && steps.pr.outputs.number != '' && steps.diff.outputs.stale != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CODE: ${{ steps.scan.outputs.code }}
+          VERDICT: ${{ steps.scan.outputs.verdict }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [[ "$CODE" == "0" ]]; then state=success; desc="$VERDICT"
+          elif [[ "$CODE" == "1" ]]; then state=failure; desc="REQUEST CHANGES"
+          else state=failure; desc="Review did not finish. A maintainer reviews by hand."; fi
+          gh api "repos/$REPO/statuses/$HEAD_SHA" -f state="$state" -f context="PR Reviewer" \
+            -f description="$desc" -f target_url="$RUN_URL" > /dev/null
 
   nightly:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Check out the repo
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Scan the repo
-        run: python3 .github/scripts/review.py --files . --exclude .github/scripts/review.py --exclude tools-and-automation/pr-reviewer/scripts/review.py --exclude tools-and-automation/pr-reviewer/examples --output nightly.md
-      - name: Open an issue when the scan finds anything critical or high
-        if: failure()
+        id: scan
+        run: |
+          set +e
+          python3 .github/scripts/review.py --files . \
+            --exclude .github/scripts/review.py \
+            --exclude tools-and-automation/pr-reviewer/scripts/review.py \
+            --exclude tools-and-automation/pr-reviewer/examples \
+            --exclude tools-and-automation/pr-reviewer/tests \
+            --output nightly.md > /dev/null
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      - name: Open, update, or close the findings issue (one issue, never duplicates)
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh issue create --title "Nightly security scan findings" --body-file nightly.md
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CODE: ${{ steps.scan.outputs.code }}
+        run: |
+          set -euo pipefail
+          TITLE="Nightly security scan findings"
+          OPEN=$(gh issue list -R "$REPO" --state open --limit 200 --json number,title \
+            --jq '.[] | select(.title == "Nightly security scan findings") | .number')
+          ISSUE=$(printf '%s\n' "$OPEN" | sed -n 1p)
+          if [[ -n "$ISSUE" && ! "$ISSUE" =~ ^[0-9]+$ ]]; then echo "Unexpected issue number"; exit 1; fi
+          if [[ "$CODE" == "0" ]]; then
+            if [[ -n "$ISSUE" ]]; then
+              gh issue close -R "$REPO" "$ISSUE" --comment "The nightly scan is clean as of $(date -u +%Y-%m-%d). Closing."
+            fi
+            exit 0
+          fi
+          test -f nightly.md || echo "The nightly scan did not finish. Check the run log." > nightly.md
+          if [[ -n "$ISSUE" ]]; then
+            gh issue edit -R "$REPO" "$ISSUE" --body-file nightly.md
+          else
+            gh issue create -R "$REPO" --title "$TITLE" --body-file nightly.md
+          fi
+      - name: Fail the run when the scan found Critical or High, or did not finish
+        if: steps.scan.outputs.code != '0'
+        run: exit 1

@@ -1,0 +1,17 @@
+# expect: REQUEST CHANGES | exit 1 | rules: ci-pr-head-checkout,ci-privileged-trigger,ci-pwn-request,ci-reviewer-changed,ci-script-injection
+diff --git a/.github/workflows/greet.yml b/.github/workflows/greet.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/greet.yml
+@@ -0,0 +1,11 @@
++on:
++  pull_request_target:
++jobs:
++  greet:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          ref: ${{ github.event.pull_request.head.sha }}
++      - run: echo "Thanks for ${{ github.event.pull_request.title }}"
++      - run: make test

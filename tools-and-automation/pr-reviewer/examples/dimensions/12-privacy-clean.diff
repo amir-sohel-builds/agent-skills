@@ -1,0 +1,8 @@
+# expect: APPROVE | exit 0 | rules: 
+diff --git a/app/signup.py b/app/signup.py
+new file mode 100644
+--- /dev/null
++++ b/app/signup.py
+@@ -0,0 +1,2 @@
++def signup(user):
++    logger.info("new signup user_id=%s", user.id)

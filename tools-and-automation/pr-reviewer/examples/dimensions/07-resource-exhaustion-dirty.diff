@@ -1,0 +1,10 @@
+# expect: COMMENT | exit 0 | rules: dos-no-timeout,dos-redos,dos-unbounded-page
+diff --git a/app/search.py b/app/search.py
+new file mode 100644
+--- /dev/null
++++ b/app/search.py
+@@ -0,0 +1,4 @@
++def search(request, url):
++    r = requests.get(url)
++    limit = int(request.args.get("limit", 50))
++    EMAIL = re.compile(r"^([a-zA-Z0-9]+)*@example\.com$")

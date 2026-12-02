@@ -1,0 +1,10 @@
+# expect: REQUEST CHANGES | exit 1 | rules: crypto-weak-hash,crypto-weak-random,tls-verify-off
+diff --git a/app/client.py b/app/client.py
+new file mode 100644
+--- /dev/null
++++ b/app/client.py
+@@ -0,0 +1,4 @@
++def call(url, body, password):
++    requests.post(url, json=body, verify=False, timeout=5)
++    reset_token = str(random.randint(100000, 999999))
++    digest = hashlib.md5(password).hexdigest()

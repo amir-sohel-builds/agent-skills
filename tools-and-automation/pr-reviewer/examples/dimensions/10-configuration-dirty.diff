@@ -1,0 +1,23 @@
+# expect: REQUEST CHANGES | exit 1 | rules: cloud-public-read,config-debug-server,container-privileged
+diff --git a/app/main.py b/app/main.py
+new file mode 100644
+--- /dev/null
++++ b/app/main.py
+@@ -0,0 +1,1 @@
++app.run(host="0.0.0.0", debug=True)
+diff --git a/docker-compose.yml b/docker-compose.yml
+new file mode 100644
+--- /dev/null
++++ b/docker-compose.yml
+@@ -0,0 +1,3 @@
++services:
++  web:
++    privileged: true
+diff --git a/infra/bucket.tf b/infra/bucket.tf
+new file mode 100644
+--- /dev/null
++++ b/infra/bucket.tf
+@@ -0,0 +1,3 @@
++resource "aws_s3_bucket_acl" "assets" {
++  acl = "public-read"
++}

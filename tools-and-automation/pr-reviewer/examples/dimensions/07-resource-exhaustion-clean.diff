@@ -1,0 +1,14 @@
+# expect: APPROVE | exit 0 | rules: 
+diff --git a/app/search.py b/app/search.py
+new file mode 100644
+--- /dev/null
++++ b/app/search.py
+@@ -0,0 +1,8 @@
++def search(request, url):
++    r = requests.get(url, timeout=10)
++    limit = min(int(request.args.get("limit", 50)), 100)
++    EMAIL = re.compile(r"^[a-zA-Z0-9]+@example\.com$")
++    r = requests.get(
++        url,
++        timeout=10,
++    )
