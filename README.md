@@ -41,7 +41,7 @@ bash install.sh --only risk-register
 | stakeholder-update | Turns the same status file into a one-page exec update. Risks first. |
 | decision-log | Logs decisions with date, context, and decider. Lists what is still open. |
 | launch-readiness | Evaluates a launch checklist. GO only when every required item is yes. |
-| agent-launch-readiness | Checks an agent spec before it goes live: owner, sources, evals, rollback, cost cap, approvals. GO only when all twelve checks pass. |
+| agent-launch-readiness | Checks an agent spec before it goes live: owner, sources, evals, rollback, cost cap, approvals, prompt-injection testing. GO only when all thirteen checks pass. |
 
 ### Prove it
 

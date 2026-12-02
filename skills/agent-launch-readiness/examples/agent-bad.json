@@ -15,5 +15,7 @@
   "observability": true,
   "handles_pii": true,
   "pii_review_done": false,
+  "reads_untrusted_content": true,
+  "injection_tested": false,
   "escalation_contact": ""
 }

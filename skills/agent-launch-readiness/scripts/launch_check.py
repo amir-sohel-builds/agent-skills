@@ -32,6 +32,11 @@ def evaluate(spec):
     cap = num(spec.get("cost_cap_monthly"))
     unapproved = [text(a.get("name")) or "unnamed action" for a in actions
                   if a.get("writes") is True and a.get("human_approval") is not True]
+    reads_untrusted = spec.get("reads_untrusted_content")
+    if reads_untrusted is None:
+        injection_reason = "not answered: does it read untrusted content?"
+    else:
+        injection_reason = "reads untrusted content, no prompt-injection testing"
     if rate is None:
         rate_reason = "no pass rate given"
     else:
@@ -55,6 +60,8 @@ def evaluate(spec):
         ("A12", "Privacy reviewed when personal data is handled",
          spec.get("handles_pii") is not True or spec.get("pii_review_done") is True,
          "handles personal data, privacy review not done"),
+        ("A13", "Tested against prompt injection when it reads untrusted content",
+         reads_untrusted is False or spec.get("injection_tested") is True, injection_reason),
     ]
     blocking = [(i, q, r) for i, q, ok, r in checks if not ok]
     warnings = []
