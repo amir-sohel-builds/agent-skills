@@ -1,0 +1,35 @@
+# Evals: runs every skill against its examples on each pull request and on main.
+# Runs on pull_request, so PRs from forks get a read-only token and no secrets.
+# It runs the PR's own code, which is safe here because nothing privileged is available.
+name: Evals
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Install the one eval dependency (workflow YAML parsing)
+        run: python3 -m pip install --disable-pip-version-check pyyaml==6.0.2
+      - name: Run the evals
+        run: python3 evals/run_evals.py
