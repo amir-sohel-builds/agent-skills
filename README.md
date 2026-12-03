@@ -2,6 +2,8 @@
 
 A TPM suite. Seventeen deterministic tools for planning, running, and reporting programs. No slop.
 
+See the launch checks run live: [launch-gate](https://amir-sohel-builds.github.io/launch-gate/).
+
 I am Amir Sohel, a Staff Technical Program Manager. These are the tools I use to run programs, built so any TPM can use them at any company. Each skill does one job, takes a real input, and produces a real artifact. No advice dressed as a tool.
 
 ## The rule
@@ -51,7 +53,7 @@ bash install.sh --only risk-register
 | release-notes | Turns merged work since the last tag into human release notes. |
 | report-trust-check | Audits the data behind a report: stale rows, missing values, duplicates. |
 | retro-pack | Assembles a retro pack from the week's facts: shipped, broken, still blocked. |
-| pr-reviewer | Reviews a pull request for secrets, dangerous patterns, and quality issues, before a human approves it. Ships as a GitHub Action. Lives in `tools-and-automation/`. |
+| pr-reviewer | Reviews every pull request for security risk across twelve dimensions, from secrets and injection to CI workflows and privacy, before a human approves it. Ships as a GitHub Action. Lives in `tools-and-automation/`. |
 
 ### Lead it
 
@@ -77,7 +79,7 @@ Audited 2026-11-14, see `SECURITY.md`. No Critical or High findings. Two Low fin
 
 ## Tools and automation
 
-Tools live in `tools-and-automation/`. The first one is pr-reviewer, a GitHub Action that reviews every pull request and scans the repo itself every night at 02:00 UTC. It is already deployed in this repo at `.github/workflows/pr-review.yml`, so it runs on this repo too. To see it run right away, open the Actions tab, select PR Reviewer, and click Run workflow.
+Tools live in `tools-and-automation/`. The first one is pr-reviewer, a GitHub Action that reviews every pull request across twelve security dimensions and scans the repo itself every night at 02:00 UTC. On this repo it is a required check: a REQUEST CHANGES verdict blocks the merge. It runs from the default branch and reads the PR as text, so PR code never runs. To see it run right away, open the Actions tab, select PR Reviewer, and click Run workflow.
 
 ## How a skill works
 
