@@ -105,6 +105,19 @@ CASES = [
     ("ci-privileged-trigger", WF, "  pull_request_target:", "  pull_request:"),
     ("ci-pr-head-checkout", WF, "          ref: ${{ github.event.pull_request.head.sha }}",
      "          ref: ${{ github.event.pull_request.base.sha }}"),
+    ("privacy-screen-capture", "C.swift", "let image = try await SCScreenshotManager.captureImage(contentFilter: f, configuration: c)",
+     ["let screenshotName = \"capture.png\"", "let streamCount = 3"]),
+    ("privacy-clipboard-write", "S.swift", "pasteboard.setData(png, forType: .png)",
+     ["let pasteboardTypes = [NSPasteboard.PasteboardType.png]", "pasteboard.clearContents()"]),
+    ("privacy-clipboard-read", "S.swift", "let s = NSPasteboard.general.string(forType: .string)",
+     ["UIPasteboard.general.string = code", "let clipboardHint = \"Copied\""]),
+    ("privacy-blur-as-redaction", "E.swift", 'guard let filter = CIFilter(name: "CIPixellate") else { return nil }',
+     ['let filter = CIFilter(name: "CIColorControls")', ".blur(radius: 8)"]),
+    ("privacy-input-control", "S.swift", "event.post(tap: .cghidEventTap)",
+     ["NotificationCenter.default.post(name: .changed, object: nil)", "let location = NSEvent.mouseLocation"]),
+    ("privacy-sensor", "V.swift", "let session = AVCaptureSession()", ['let cameraLabel = "Camera"']),
+    ("privacy-image-write", "S.swift", "guard let dest = CGImageDestinationCreateWithURL(url as CFURL, type, 1, nil) else { throw e }",
+     ['let fileName = "capture.png"']),
     ("quality-todo", "a.py", "# TODO: later", "# Note: later"),
     ("quality-console-log", "a.js", "console.log(user);", "logger.info(user);"),
     ("quality-debugger", "a.js", "debugger;", "const debuggerEnabled = false;"),
@@ -154,6 +167,11 @@ class RuleCases(unittest.TestCase):
         self.assertNotIn("inject-eval", rules_on("README.md", "return eval(expr)"))
         self.assertNotIn("ci-script-injection", rules_on("notes.yml", 'run: echo "${{ github.head_ref }}"'))
         self.assertIn("ci-script-injection", rules_on("./.github/workflows/x.yml", 'run: echo "${{ github.head_ref }}"'))
+        self.assertNotIn("privacy-screen-capture", rules_on("README.md", "Uses SCScreenshotManager to capture."))
+
+    def test_device_permissions_are_not_user_auth(self):
+        self.assertFalse(review.is_auth_line("// Ribbon needs Screen Recording permission"))
+        self.assertTrue(review.is_auth_line("def login(user):"))
 
 
 class Behaviour(unittest.TestCase):

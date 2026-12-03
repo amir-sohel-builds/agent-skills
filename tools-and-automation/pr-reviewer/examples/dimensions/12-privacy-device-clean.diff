@@ -1,0 +1,11 @@
+# expect: APPROVE | exit 0 | rules: 
+diff --git a/Sources/App/Redact.swift b/Sources/App/Redact.swift
+new file mode 100644
+--- /dev/null
++++ b/Sources/App/Redact.swift
+@@ -0,0 +1,5 @@
++// Redaction paints a solid block that is flattened into the exported image.
++func redact(_ rect: CGRect) {
++    NSColor.black.setFill()
++    NSBezierPath(rect: rect).fill()
++}
