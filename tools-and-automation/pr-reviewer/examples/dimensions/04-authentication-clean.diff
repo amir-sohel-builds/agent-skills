@@ -1,0 +1,9 @@
+# expect: APPROVE | exit 0 | rules: 
+diff --git a/app/auth.py b/app/auth.py
+new file mode 100644
+--- /dev/null
++++ b/app/auth.py
+@@ -0,0 +1,3 @@
++def login(token, resp, sid, key):
++    claims = jwt.decode(token, key, algorithms=["RS256"])
++    resp.set_cookie("session", sid, secure=True, httponly=True, samesite="Lax")

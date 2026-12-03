@@ -1,0 +1,10 @@
+# expect: REQUEST CHANGES | exit 1 | rules: cors-wildcard,ssrf-user-url
+diff --git a/app/api.py b/app/api.py
+new file mode 100644
+--- /dev/null
++++ b/app/api.py
+@@ -0,0 +1,4 @@
++CORS(app)
++@app.get("/invoices/<invoice_id>")
++def preview(invoice_id):
++    resp = requests.get(request.args["url"], timeout=5)

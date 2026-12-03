@@ -37,9 +37,10 @@ CASES = [
     {"name": "decision-review", "cmd": ["python3", "skills/decision-review/scripts/review.py", "--input", "skills/decision-review/examples/decisions.json"], "exit": 1, "contains": ["Incomplete"]},
     {"name": "exec-review-pack", "cmd": ["python3", "skills/exec-review-pack/scripts/pack.py", "--workstreams", "skills/exec-review-pack/examples/workstreams.json", "--risks", "skills/exec-review-pack/examples/risks.json", "--decisions", "skills/exec-review-pack/examples/decisions.json", "--since", "2026-11-01"], "exit": 0, "contains": ["Exec review", "Decisions needed"]},
     {"name": "pr-reviewer dirty", "cmd": ["python3", "tools-and-automation/pr-reviewer/scripts/review.py", "--diff", "tools-and-automation/pr-reviewer/examples/pr.diff"], "exit": 1, "contains": ["REQUEST CHANGES", "Reviewed by PR Reviewer bot"]},
+    {"name": "pr-reviewer unit tests and examples", "cmd": ["python3", "-m", "unittest", "discover", "-s", "tools-and-automation/pr-reviewer/tests", "-t", "tools-and-automation/pr-reviewer/tests"], "exit": 0, "contains": ["OK"]},
     {"name": "pr-reviewer clean", "cmd": ["python3", "tools-and-automation/pr-reviewer/scripts/review.py", "--diff", "tools-and-automation/pr-reviewer/examples/clean.diff"], "exit": 0, "contains": ["APPROVE", "Reviewed by PR Reviewer bot"]},
-    {"name": "security gate", "cmd": ["python3", "tools-and-automation/pr-reviewer/scripts/review.py", "--files", "skills", "tools-and-automation", ".github", "README.md", "install.sh", "docs", "evals", "--exclude", "tools-and-automation/pr-reviewer/scripts/review.py", "--exclude", "tools-and-automation/pr-reviewer/examples", "--exclude", ".github/scripts/review.py"], "exit": 0, "contains": ["0 critical, 0 high"]},
-    {"name": "nightly scan", "cmd": ["python3", "tools-and-automation/pr-reviewer/scripts/review.py", "--files", ".", "--exclude", ".github/scripts/review.py", "--exclude", "tools-and-automation/pr-reviewer/scripts/review.py", "--exclude", "tools-and-automation/pr-reviewer/examples"], "exit": 0, "contains": ["0 critical, 0 high"]},
+    {"name": "security gate", "cmd": ["python3", "tools-and-automation/pr-reviewer/scripts/review.py", "--files", "skills", "tools-and-automation", ".github", "README.md", "install.sh", "docs", "evals", "--exclude", "tools-and-automation/pr-reviewer/scripts/review.py", "--exclude", "tools-and-automation/pr-reviewer/examples", "--exclude", "tools-and-automation/pr-reviewer/tests", "--exclude", ".github/scripts/review.py"], "exit": 0, "contains": ["0 critical, 0 high"]},
+    {"name": "nightly scan", "cmd": ["python3", "tools-and-automation/pr-reviewer/scripts/review.py", "--files", ".", "--exclude", ".github/scripts/review.py", "--exclude", "tools-and-automation/pr-reviewer/scripts/review.py", "--exclude", "tools-and-automation/pr-reviewer/examples", "--exclude", "tools-and-automation/pr-reviewer/tests"], "exit": 0, "contains": ["0 critical, 0 high"]},
 ]
 
 
@@ -82,6 +83,7 @@ def main():
     # Deployed copies match the canonical tool files.
     pairs = [
         ("tools-and-automation/pr-reviewer/workflow/pr-review.yml", ".github/workflows/pr-review.yml"),
+        ("tools-and-automation/pr-reviewer/workflow/pr-review-trigger.yml", ".github/workflows/pr-review-trigger.yml"),
         ("tools-and-automation/pr-reviewer/scripts/review.py", ".github/scripts/review.py"),
     ]
     match = True
@@ -100,18 +102,25 @@ def main():
     print(f"[{'PASS' if match else 'FAIL'}] deployed copies match")
     if not match:
         failures += 1
-    # Workflow has the PR trigger, the cron schedule, and the manual trigger.
+    # The PR trigger runs on pull_request with no permissions. The review runs on workflow_run,
+    # plus the cron schedule and the manual trigger. pull_request_target is not used: GitHub
+    # blocks it by default in public repositories from December 2, 2026.
     wf = open(os.path.join(ROOT, "tools-and-automation/pr-reviewer/workflow/pr-review.yml")).read()
-    triggers = all(s in wf for s in ("pull_request_target", "schedule", "workflow_dispatch", 'cron: "0 2 * * *"'))
-    print(f"[{'PASS' if triggers else 'FAIL'}] workflow triggers (PR, cron, manual)")
+    tr = open(os.path.join(ROOT, "tools-and-automation/pr-reviewer/workflow/pr-review-trigger.yml")).read()
+    triggers = (all(s in wf for s in ("workflow_run:", '"PR Reviewer trigger"', "schedule", "workflow_dispatch", 'cron: "0 2 * * *"'))
+                and "pull_request:" in tr and "permissions: {}" in tr
+                and "pull_request_target:" not in wf + tr)
+    print(f"[{'PASS' if triggers else 'FAIL'}] workflow triggers (PR via workflow_run, cron, manual)")
     if not triggers:
         failures += 1
     # Workflow YAML parses, with both jobs. A bad workflow is a silent failure on GitHub.
     try:
         import yaml
         parsed = yaml.safe_load(open(os.path.join(ROOT, "tools-and-automation/pr-reviewer/workflow/pr-review.yml")))
-        yaml_ok = set(parsed.get("jobs", {}).keys()) == {"review", "nightly"}
-        print(f"[{'PASS' if yaml_ok else 'FAIL'}] workflow yaml parses (jobs: review, nightly)")
+        trig = yaml.safe_load(open(os.path.join(ROOT, "tools-and-automation/pr-reviewer/workflow/pr-review-trigger.yml")))
+        yaml_ok = (set(parsed.get("jobs", {}).keys()) == {"review", "nightly"}
+                   and set(trig.get("jobs", {}).keys()) == {"queue"} and trig.get("name") == "PR Reviewer trigger")
+        print(f"[{'PASS' if yaml_ok else 'FAIL'}] workflow yaml parses (jobs: review, nightly; trigger: queue)")
         if not yaml_ok:
             failures += 1
     except ImportError:

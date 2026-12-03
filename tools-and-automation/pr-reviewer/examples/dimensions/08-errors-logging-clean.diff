@@ -1,0 +1,14 @@
+# expect: APPROVE | exit 0 | rules: 
+diff --git a/app/pay.py b/app/pay.py
+new file mode 100644
+--- /dev/null
++++ b/app/pay.py
+@@ -0,0 +1,8 @@
++def pay(order, user, rid):
++    try:
++        charge(order)
++    except PaymentError:
++        logger.exception("charge failed for order %s", order.id)
++        raise
++    logger.info("token refreshed for user %s", user.id)
++    return jsonify(error="internal error", request_id=rid), 500

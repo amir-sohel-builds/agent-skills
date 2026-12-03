@@ -1,0 +1,10 @@
+# expect: APPROVE | exit 0 | rules: 
+diff --git a/app/files.py b/app/files.py
+new file mode 100644
+--- /dev/null
++++ b/app/files.py
+@@ -0,0 +1,4 @@
++def save(path, data):
++    fd, tmp = tempfile.mkstemp()
++    with open(path, "w") as f:
++        f.write(data)

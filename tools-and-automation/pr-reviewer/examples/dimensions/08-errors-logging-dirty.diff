@@ -1,0 +1,13 @@
+# expect: COMMENT | exit 0 | rules: err-leak,err-swallow,log-sensitive
+diff --git a/app/pay.py b/app/pay.py
+new file mode 100644
+--- /dev/null
++++ b/app/pay.py
+@@ -0,0 +1,7 @@
++def pay(order, user, password):
++    try:
++        charge(order)
++    except Exception:
++        pass
++    logger.info(f"login ok for {user} with {password}")
++    return jsonify(error=str(e)), 500

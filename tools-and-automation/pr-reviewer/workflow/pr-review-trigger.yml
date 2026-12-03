@@ -1,0 +1,23 @@
+# PR Reviewer, part 1 of 2: the trigger.
+# Runs on pull_request, which works for PRs from forks with a read-only token and
+# no secrets. It has no permissions, checks out nothing, and runs no PR code.
+# Its only job is to finish, so that pr-review.yml starts through workflow_run.
+# If a PR edits or deletes this file, the review never runs, the required
+# "PR Reviewer" status never turns green, and the PR cannot merge. It fails closed.
+name: PR Reviewer trigger
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Queue the review (no checkout, no PR code runs)
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: echo "PR $PR_NUMBER queued for review"

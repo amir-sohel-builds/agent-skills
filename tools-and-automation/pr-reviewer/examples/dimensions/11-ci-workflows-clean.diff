@@ -1,0 +1,18 @@
+# expect: REQUEST CHANGES | exit 1 | rules: ci-reviewer-changed
+diff --git a/.github/workflows/greet.yml b/.github/workflows/greet.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/greet.yml
+@@ -0,0 +1,12 @@
++on:
++  pull_request:
++jobs:
++  greet:
++    runs-on: ubuntu-latest
++    permissions:
++      contents: read
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++      - env:
++          TITLE: ${{ github.event.pull_request.title }}
++        run: echo "Thanks for $TITLE"

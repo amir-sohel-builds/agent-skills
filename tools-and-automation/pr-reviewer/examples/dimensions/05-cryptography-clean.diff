@@ -1,0 +1,11 @@
+# expect: APPROVE | exit 0 | rules: 
+diff --git a/app/client.py b/app/client.py
+new file mode 100644
+--- /dev/null
++++ b/app/client.py
+@@ -0,0 +1,5 @@
++def call(url, body):
++    requests.post(url, json=body, verify="/etc/ssl/internal-ca.pem", timeout=5)
++    jitter = random.random()
++    reset_token = secrets.token_urlsafe(32)
++    etag = hashlib.md5(body, usedforsecurity=False).hexdigest()

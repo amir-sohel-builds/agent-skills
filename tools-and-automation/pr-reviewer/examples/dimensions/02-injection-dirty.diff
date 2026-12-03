@@ -1,0 +1,10 @@
+# expect: REQUEST CHANGES | exit 1 | rules: deser-unsafe,inject-shell,inject-sql
+diff --git a/app/report.py b/app/report.py
+new file mode 100644
+--- /dev/null
++++ b/app/report.py
+@@ -0,0 +1,4 @@
++def run(cur, user_id, name, request):
++    cur.execute(f"SELECT * FROM users WHERE id = {user_id}")
++    data = pickle.loads(request.data)
++    subprocess.run(f"convert {name} out.png", shell=True)

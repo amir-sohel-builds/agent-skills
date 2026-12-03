@@ -1,0 +1,10 @@
+# expect: COMMENT | exit 0 | rules: log-sensitive
+diff --git a/app/signup.py b/app/signup.py
+new file mode 100644
+--- /dev/null
++++ b/app/signup.py
+@@ -0,0 +1,4 @@
++def signup(user, ssn, card_number):
++    logger.info(f"new signup {user.email} ssn={ssn}")
++    print("card", card_number)
++    requests.post("https://analytics.example.com/track", json={"email": user.email}, timeout=5)
