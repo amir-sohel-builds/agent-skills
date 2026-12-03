@@ -20,7 +20,7 @@ name: PR Reviewer
 
 on:
   workflow_run:  # pr-review: allow ci-privileged-trigger because it runs default-branch code only and reads the PR as data
-    workflows: ["PR Reviewer trigger"]
+    workflows: ["PR Check-in"]
     types: [completed]
   schedule:
     - cron: "0 2 * * *"

@@ -110,7 +110,7 @@ def main():
     # blocks it by default in public repositories from December 2, 2026.
     wf = open(os.path.join(ROOT, "tools-and-automation/pr-reviewer/workflow/pr-review.yml")).read()
     tr = open(os.path.join(ROOT, "tools-and-automation/pr-reviewer/workflow/pr-review-trigger.yml")).read()
-    triggers = (all(s in wf for s in ("workflow_run:", '"PR Reviewer trigger"', "schedule", "workflow_dispatch", 'cron: "0 2 * * *"'))
+    triggers = (all(s in wf for s in ("workflow_run:", '"PR Check-in"', "schedule", "workflow_dispatch", 'cron: "0 2 * * *"'))
                 and "pull_request:" in tr and "permissions: {}" in tr
                 and "pull_request_target:" not in wf + tr)
     print(f"[{'PASS' if triggers else 'FAIL'}] workflow triggers (PR via workflow_run, cron, manual)")
@@ -122,7 +122,7 @@ def main():
         parsed = yaml.safe_load(open(os.path.join(ROOT, "tools-and-automation/pr-reviewer/workflow/pr-review.yml")))
         trig = yaml.safe_load(open(os.path.join(ROOT, "tools-and-automation/pr-reviewer/workflow/pr-review-trigger.yml")))
         yaml_ok = (set(parsed.get("jobs", {}).keys()) == {"review", "nightly"}
-                   and set(trig.get("jobs", {}).keys()) == {"queue"} and trig.get("name") == "PR Reviewer trigger")
+                   and set(trig.get("jobs", {}).keys()) == {"queue"} and trig.get("name") == "PR Check-in")
         print(f"[{'PASS' if yaml_ok else 'FAIL'}] workflow yaml parses (jobs: review, nightly; trigger: queue)")
         if not yaml_ok:
             failures += 1
