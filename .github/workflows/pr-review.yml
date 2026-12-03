@@ -108,7 +108,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          # GitHub shows when a comment was first posted, not when it was edited, so say which run this is.
+          stamp="_Reviewed commit \`${HEAD_SHA:0:7}\` at $(date -u '+%Y-%m-%d %H:%M') UTC. This comment is updated on every push._"
+          awk -v s="$stamp" 'NR==1 {print; print ""; print s; next} {print}' review.md > review.stamped.md
+          mv review.stamped.md review.md
           gh pr comment -R "$REPO" "$PR_NUMBER" --edit-last --create-if-none --body-file review.md \
             || gh pr comment -R "$REPO" "$PR_NUMBER" --body-file review.md
 

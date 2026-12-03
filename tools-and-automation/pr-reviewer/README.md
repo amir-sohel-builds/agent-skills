@@ -12,7 +12,7 @@ It thinks about the whole change first: what is changing, which trust boundaries
 
 ## The twelve dimensions
 
-Secrets, injection, access control, authentication, cryptography, supply chain, resource exhaustion, errors and logging, concurrency, configuration, CI and workflows, privacy. `SKILL.md` lists every check. `examples/dimensions/` has a dirty diff and a safe look-alike for each one.
+Secrets, injection, access control, authentication, cryptography, supply chain, resource exhaustion, errors and logging, concurrency, configuration, CI and workflows, privacy (including screen, clipboard, input, and camera access in desktop and mobile apps). `SKILL.md` lists every check. `examples/dimensions/` has a dirty diff and a safe look-alike for each one.
 
 ## Files
 

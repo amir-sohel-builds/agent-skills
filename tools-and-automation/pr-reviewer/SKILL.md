@@ -54,7 +54,7 @@ One markdown comment, in this order:
 9. Concurrency: check-then-use on files, mktemp. Money movement raises an idempotency question.
 10. Configuration: debug servers, debug settings, world-writable files, privileged containers, public buckets, unencrypted storage.
 11. CI and workflows: script injection from PR titles, bodies, and branch names, secrets pasted into scripts, write-all tokens, privileged triggers, PR checkout in a privileged trigger. Any workflow change gets a human review.
-12. Privacy: secrets and personal data written to logs. Outbound calls raise a question about what data leaves.
+12. Privacy: secrets and personal data written to logs. Outbound calls raise a question about what data leaves. For apps on the user's device: screen capture, clipboard reads and writes, posting or watching input in other apps, camera, microphone, and location, blur or pixelation used where redaction is needed, and images written to disk. Each raises a question about what the user sees and approves first. Device permissions like Screen Recording are not counted as user auth.
 
 ## Suppressing a finding
 Put this on the flagged line, naming the rule and a reason of at least ten characters:

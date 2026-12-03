@@ -49,7 +49,7 @@ STRIDE = {"S": "Spoofing", "T": "Tampering", "R": "Repudiation",
           "I": "Information disclosure", "D": "Denial of service", "E": "Elevation of privilege"}
 
 CODE_EXTS = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".sh", ".bash", ".rb", ".go",
-             ".java", ".kt", ".php", ".c", ".cpp", ".cs", ".rs", ".scala", ".swift"}
+             ".java", ".kt", ".php", ".c", ".cpp", ".cs", ".rs", ".scala", ".swift", ".m", ".mm"}
 KEY_EXTS = {".pem", ".key", ".p12", ".pfx", ".jks"}
 DEP_FILES = {"package.json", "pipfile", "pyproject.toml", "setup.py", "setup.cfg", "go.mod",
              "gemfile", "pom.xml", "build.gradle", "build.gradle.kts", "cargo.toml", "composer.json"}
@@ -246,7 +246,36 @@ RULES = [
       r"\bref\s*:\s*\$\{\{\s*github\.event\.pull_request\.head\.(?:sha|ref)|refs/pull/|\bhead\.repo\.full_name\b|\bgh\s+pr\s+checkout\b|\ballow-unsafe-pr-checkout\s*:\s*true",
       "This checks out code from the PR. Fine in pull_request, dangerous in a privileged trigger.", "Only inspect PR code as data in privileged triggers. Never build or run it.", 829),
 
-    # 12. Privacy (logging of personal data is checked in code below)
+    # 12. Privacy. Logging of personal data is checked in code below. These rules cover apps that
+    # run on the user's device and can see their screen, clipboard, input, camera, or location.
+    R("privacy-screen-capture", "Medium", "Privacy and data", "I", ("code",),
+      r"\bSCScreenshotManager\b|\bSCStream\b|\bSCShareableContent\b|\bCGWindowListCreateImage\b|\bCGDisplayCreateImage\b|\bdesktopCapturer\b|\bgetDisplayMedia\s*\(",
+      "This captures the screen, which can show passwords, messages, and bank details from any app.",
+      "Keep captures in memory until the user reviews them, leave your own windows out, and never send them off the device without asking.", 359),
+    R("privacy-clipboard-write", "Medium", "Privacy and data", "I", ("code",),
+      r"\b(?:NSPasteboard|UIPasteboard)\.general\.(?:setData|setString|writeObjects|declareTypes|setItems|addItems)\b|\bUIPasteboard\.general\.(?:string|image|items)\s*=(?!=)|\b[Pp]asteboard\.(?:setData|setString|writeObjects)\s*\(|\bnavigator\.clipboard\.write(?:Text)?\s*\(|\bclipboard\.write(?:Text|Image)?\s*\(|\bpbcopy\b",
+      "Clipboard managers and other apps can read and keep anything put on the clipboard.",
+      "Write to it only when the user asks, with an explicit Copy, and only what they need.", 200),
+    R("privacy-clipboard-read", "Medium", "Privacy and data", "I", ("code",),
+      r"\b(?:NSPasteboard|UIPasteboard)\.general\.(?:string|data|readObjects|pasteboardItems|items|image)\b(?!\s*=[^=])|\b[Pp]asteboard\.(?:string|data|readObjects)\s*\(|\bnavigator\.clipboard\.read(?:Text)?\s*\(|\bclipboard\.read(?:Text|Image)?\s*\(|\bpbpaste\b",
+      "The clipboard often holds passwords and codes copied from other apps.",
+      "Read it only when the user pastes, and never store or send what you read.", 200),
+    R("privacy-blur-as-redaction", "Medium", "Privacy and data", "I", ("code",),
+      r"\bCI(?:GaussianBlur|BoxBlur|DiscBlur|MotionBlur|Pixellate|HexagonalPixellate|Crystallize)\b|\bfilter\s*[:=]\s*[\"'`]blur\(",
+      "Blur and pixelation can be reversed on text. If this hides sensitive content, it is not redaction.",
+      "To redact, paint an opaque fill and flatten it into the exported image. Keep blur for looks only.", 212),
+    R("privacy-input-control", "Medium", "Privacy and data", "TE", ("code",),
+      r"\bCGEvent(?:Post|PostToPid|TapCreate)\b|\bCGEvent\.tapCreate\b|\.post\(\s*tap\s*:|\.postToPid\(|\bAXUIElement(?:PerformAction|SetAttributeValue)\b|\bAXIsProcessTrustedWithOptions\b|\bNSEvent\.addGlobalMonitorForEvents\b|\bIOHIDManager\w*\b|\b(?:robotjs|pyautogui|pynput)\b",
+      "This types, clicks, scrolls, or watches input in other apps. With Accessibility or Input Monitoring it reaches everything the user can do.",
+      "Ask for the permission only when the feature is used, act only on what the user picked, and stop when focus or the screen changes.", 284),
+    R("privacy-sensor", "Medium", "Privacy and data", "I", ("code",),
+      r"\bAVCaptureDevice\b|\bAVCaptureSession\b|\bAVAudioRecorder\b|\bCLLocationManager\b|\bgetUserMedia\s*\(|\bnavigator\.geolocation\b",
+      "Camera, microphone, and location data are among the most personal data an app can read.",
+      "Ask only when the feature is used, show when it is active, and keep the data on the device unless the user agrees.", 359),
+    R("privacy-image-write", "Low", "Privacy and data", "I", ("code",),
+      r"\bCGImageDestinationCreateWith(?:URL|Data)\b|\.pngData\(\)|\.jpegData\(|representation\(\s*using:\s*\.(?:png|jpeg)\b|\bUIImageWriteToSavedPhotosAlbum\b|\bPHAssetChangeRequest\b|\.to(?:PNG|JPEG)\(\)",
+      "An image is encoded or written out. If it can hold screen or camera content, it can hold private data.",
+      "Write it only after the user has reviewed it, through an explicit Save, and tell them where it went.", 359),
 
     # Quality
     R("quality-todo", "Low", "Quality", "", ("code",), r"\b(?:TODO|FIXME|HACK)\b",
@@ -295,7 +324,15 @@ ROUTE = re.compile(r"""@\w+\.(?:route|get|post|put|patch|delete)\s*\(\s*["']([^"
 MONEY = re.compile(r"\b(?:charge|refund|payout|transfer_funds|withdraw|capture_payment|debit|credit_account)\w*\s*\(")
 HTTP_CALL = re.compile(r"\b(?:requests|httpx|axios|got|urllib\.request|aiohttp)\.\w+\s*\(|\bfetch\s*\(|\burlopen\s*\(")
 HOST = re.compile(r"""https?://([A-Za-z0-9.-]{1,253})""")
-AUTH_WORD = re.compile(r"(?i)\b(?:auth\w*|login|logout|session|permission\w*|role\w*|acl|jwt|oauth\w*|is_admin|authorize\w*)\b")
+AUTH_WORD = re.compile(r"(?i)\b(?:auth\w*|login(?:_required|\s*\()|logout|session(?:_?id|_?token|_?cookie)|(?:req|request)\.session|session\[|permission\w*|role\w*|acl|jwt|oauth\w*|is_admin|authorize\w*)\b")
+# Device permissions (Screen Recording, Accessibility) are not user auth. Lines about them are not counted as auth.
+OS_PERMISSION = re.compile(r"(?i)accessibility|screen ?(?:capture|recording)|\bAXIsProcess|CGPreflight|CGRequest|tccutil|privacy\s*&\s*security|input monitoring|\bTCC\b|UsageDescription|SMAppService|at login|login ?item|\bmacOS\b")
+DEVICE_PRIVACY = {"privacy-screen-capture", "privacy-clipboard-write", "privacy-clipboard-read", "privacy-blur-as-redaction",
+                  "privacy-input-control", "privacy-sensor", "privacy-image-write"}
+
+
+def is_auth_line(line):
+    return bool(AUTH_WORD.search(line)) and not OS_PERMISSION.search(line)
 OPEN_CIDR = re.compile(r"0\.0\.0\.0/0|::/0")
 DEP_KEYS = {"name", "version", "description", "scripts", "dependencies", "devdependencies", "peerdependencies",
             "optionaldependencies", "main", "license", "private", "type", "engines", "repository", "author",
@@ -595,12 +632,14 @@ def broader_picture(per_file, findings):
         bounds.append("database queries")
     if any(re.search(r"\bsubprocess\.|\bos\.system|child_process", l) for _, _, l in code_lines):
         bounds.append("shell or process execution")
-    if any(AUTH_WORD.search(l) for _, _, l in code_lines):
+    if any(is_auth_line(l) for _, _, l in code_lines):
         bounds.append("authentication, sessions, or permissions")
     if any(MONEY.search(l) for _, _, l in code_lines):
         bounds.append("money movement")
     if any(SENSITIVE_NAME.search(l) for _, _, l in code_lines):
         bounds.append("secrets or personal data fields")
+    if any(f.rule in DEVICE_PRIVACY for f in findings if not f.suppressed):
+        bounds.append("the user's screen, clipboard, input, camera, or location")
     if "CI and workflows" in areas:
         bounds.append("the CI pipeline, which holds the repo token")
     if "Dependencies" in areas:
@@ -616,6 +655,8 @@ def broader_picture(per_file, findings):
         worst.append("A compromised package runs with the app's own privileges. Blast radius: every service and machine that installs it.")
     if "authentication, sessions, or permissions" in bounds:
         worst.append("A mistake in auth can let one user act as another. Blast radius: all users.")
+    if "the user's screen, clipboard, input, camera, or location" in bounds:
+        worst.append("Screen and clipboard data can hold anything the user had open, from any app. Blast radius: whatever was on screen or copied, plus control of other apps if input is posted.")
     if "new HTTP endpoints (reachable from outside)" in bounds:
         worst.append("A new endpoint can be called by anyone who reaches the service, as often as they like, unless it is protected and rate limited.")
     if not worst:
@@ -652,7 +693,7 @@ def questions(per_file, findings):
                 if HTTP_CALL.search(line):
                     hosts.update(h.lower() for h in HOST.findall(line))
                 money = money or bool(MONEY.search(line))
-                auth = auth or bool(AUTH_WORD.search(line))
+                auth = auth or is_auth_line(line)
             if "infra" in s and OPEN_CIDR.search(line):
                 cidr = True
             if "deps" in s or os.path.basename(path).lower() in LOCK_FILES:
@@ -676,6 +717,12 @@ def questions(per_file, findings):
         qs.append("A rule opens to 0.0.0.0/0. Is it ingress or egress, and on which ports?")
     if deps:
         qs.append("Dependency lines changed: " + ", ".join(code_span(d) for d in sorted(set(deps))[:15]) + ". Check each name for typos, its publisher, and its age.")
+    device = {f.rule for f in findings if not f.suppressed and f.rule in DEVICE_PRIVACY}
+    if device:
+        qs.append("This handles the user's screen, clipboard, input, camera, or location. What does the user see and approve "
+                  "before anything is saved, copied, or sent? Is anything stored before they can review or redact it?")
+    if "privacy-blur-as-redaction" in device:
+        qs.append("Is the blur used to hide sensitive content? If so, is there a solid redaction that is flattened into the saved file?")
     if any(f.rule in ("ci-reviewer-changed", "ci-privileged-trigger") for f in findings):
         qs.append("This changes CI. Has a maintainer read every changed workflow line by hand?")
     if any(f.suppressed for f in findings):

@@ -1,0 +1,14 @@
+# expect: COMMENT | exit 0 | rules: privacy-blur-as-redaction,privacy-clipboard-write,privacy-image-write,privacy-screen-capture
+diff --git a/Sources/App/Capture.swift b/Sources/App/Capture.swift
+new file mode 100644
+--- /dev/null
++++ b/Sources/App/Capture.swift
+@@ -0,0 +1,8 @@
++func capture(filter: SCContentFilter, config: SCStreamConfiguration, url: URL) async throws {
++    let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
++    guard let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else { return }
++    CGImageDestinationAddImage(dest, image, nil)
++    CGImageDestinationFinalize(dest)
++    pasteboard.setData(png, forType: .png)
++    let hide = CIFilter(name: "CIPixellate")
++}
