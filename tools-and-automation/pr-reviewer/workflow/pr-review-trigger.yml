@@ -4,7 +4,7 @@
 # Its only job is to finish, so that pr-review.yml starts through workflow_run.
 # If a PR edits or deletes this file, the review never runs, the required
 # "PR Reviewer" status never turns green, and the PR cannot merge. It fails closed.
-name: PR Reviewer trigger
+name: PR Check-in
 
 on:
   pull_request:
